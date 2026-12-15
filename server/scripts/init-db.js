@@ -21,3 +21,10 @@ const conn = await mysql.createConnection({
 await conn.query(sql);
 await conn.end();
 console.log(`Database "${dbName}" and tables are ready.`);
+
+// Apply column/table updates for databases created by older versions.
+const { migrate } = await import('../src/migrate.js');
+const { pool } = await import('../src/db.js');
+await migrate();
+await pool.end();
+console.log('Database is up to date.');

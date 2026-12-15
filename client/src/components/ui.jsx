@@ -4,22 +4,23 @@ const cx = (...c) => c.filter(Boolean).join(' ');
 export { cx };
 
 const VARIANTS = {
-  default: 'btn-sheen btn-cut bg-gradient-to-b from-gold-soft via-primary to-[#a50d17] text-primary-foreground shadow-[0_8px_24px_-10px_rgb(var(--gold-rgb)/0.8)] hover:shadow-[0_12px_36px_-6px_rgb(var(--gold-rgb)/0.9)] hover:-translate-y-0.5',
-  outline: 'border border-silver/50 text-foreground hover:border-primary hover:bg-primary/10 hover:-translate-y-0.5',
+  default: 'btn-sheen bg-gold text-navy shadow-[0_6px_18px_-8px_rgb(var(--gold-rgb)/0.9)] hover:bg-gold-soft hover:-translate-y-0.5',
+  navy: 'bg-navy text-white shadow-[0_6px_18px_-10px_rgb(var(--navy-rgb)/0.8)] hover:bg-[#12305f] hover:-translate-y-0.5',
+  outline: 'border border-foreground/25 text-foreground hover:border-primary hover:text-primary hover:-translate-y-0.5',
   ghost: 'text-foreground hover:bg-accent',
   secondary: 'bg-secondary text-secondary-foreground hover:bg-accent hover:-translate-y-0.5',
   destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
 };
 const SIZES = {
-  default: 'h-11 px-6 text-[11px] tracking-[0.22em]',
-  sm: 'h-9 px-4 text-[10px] tracking-[0.2em]',
-  lg: 'h-12 px-8 text-xs tracking-[0.24em]',
+  default: 'h-11 px-6 text-[12px] tracking-[0.08em]',
+  sm: 'h-9 px-4 text-[11px] tracking-[0.06em]',
+  lg: 'h-12 px-8 text-[13px] tracking-[0.08em]',
   icon: 'h-9 w-9',
 };
 
 export function Button({ variant = 'default', size = 'default', className, to, href, children, ...props }) {
   const cls = cx(
-    'inline-flex items-center justify-center gap-2 rounded-sm uppercase font-semibold transition-all duration-300 ease-out active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0 cursor-pointer',
+    'inline-flex items-center justify-center gap-2 rounded-md uppercase font-semibold transition-all duration-300 ease-out active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0 cursor-pointer',
     VARIANTS[variant], SIZES[size], className,
   );
   if (to) return <Link to={to} className={cls} {...props}>{children}</Link>;
@@ -47,11 +48,12 @@ export function Display({ lines, as: Tag = 'h2', className, delay = 0 }) {
 
 export function PageHeader({ eyebrow, lines, children }) {
   return (
-    <header className="relative overflow-hidden border-b border-border/70">
-      <div className="animate-glow pointer-events-none absolute -right-32 -top-40 h-96 w-96 rounded-full bg-[radial-gradient(circle,rgb(var(--gold-rgb)/0.14),transparent_70%)]" />
+    <header className="on-navy relative overflow-hidden bg-deep">
+      <div className="animate-glow pointer-events-none absolute -right-32 -top-40 h-96 w-96 rounded-full bg-[radial-gradient(circle,rgb(var(--gold-rgb)/0.18),transparent_70%)]" />
+      <div className="halftone pointer-events-none absolute -left-10 -top-10 h-full w-1/2" />
       <div className="container-x relative py-14 sm:py-20">
         {eyebrow && <p className="eyebrow animate-fade-up mb-5">{eyebrow}</p>}
-        <Display as="h1" lines={lines} delay={80} className="text-[2.6rem] sm:text-7xl" />
+        <Display as="h1" lines={lines} delay={80} className="text-[2.4rem] sm:text-6xl" />
         {children && <div className="animate-fade-up mt-6 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base" style={{ '--d': `${200 + lines.length * 130}ms` }}>{children}</div>}
       </div>
     </header>
@@ -74,8 +76,8 @@ export function ErrorNote({ error, className }) {
 
 export function Empty({ title, children, action }) {
   return (
-    <div className="animate-fade-up rounded-md border border-dashed border-border px-6 py-16 text-center">
-      <p className="font-serif text-2xl">{title}</p>
+    <div className="animate-fade-up rounded-lg border border-dashed border-border bg-muted/60 px-6 py-16 text-center">
+      <p className="font-serif text-xl font-semibold">{title}</p>
       {children && <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">{children}</p>}
       {action && <div className="mt-6">{action}</div>}
     </div>

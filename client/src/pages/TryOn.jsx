@@ -159,7 +159,7 @@ export default function TryOn({ mirror = false }) {
       <div className="container-x grid gap-10 py-10 lg:grid-cols-[1.25fr_1fr]">
         {/* Stage */}
         <div>
-          <div className="relative flex justify-center overflow-hidden border border-gold/30 bg-deep">
+          <div className="on-navy relative flex justify-center overflow-hidden rounded-lg border border-gold/30 bg-deep">
             {camera || photo ? (
               // The inner box is exactly the size of the displayed photo, so overlay percentages map 1:1 to the image
               <div ref={stageRef} onWheel={onWheel} onClick={onStageClick} className="relative max-w-full cursor-crosshair">

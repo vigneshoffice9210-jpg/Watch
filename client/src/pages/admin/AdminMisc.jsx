@@ -10,11 +10,11 @@ export function AdminCustomers() {
   const { data, loading, error } = useApi('/admin/customers');
   return (
     <div className="space-y-6">
-      <h1 className="font-serif text-4xl">Customers</h1>
+      <h1 className="font-serif text-2xl font-bold tracking-tight sm:text-3xl">Customers</h1>
       {loading ? <Spinner /> : error ? <ErrorNote error={error} /> : (
-        <div className="overflow-x-auto border border-border">
+        <div className="surface overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
-            <thead className="border-b border-border text-left text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+            <thead className="border-b border-border bg-muted/70 text-left text-xs font-medium text-muted-foreground">
               <tr><th className="p-3">Name</th><th className="p-3">Contact</th><th className="p-3">Orders</th><th className="p-3">Spent</th><th className="p-3">Points</th><th className="p-3">Joined</th></tr>
             </thead>
             <tbody>
@@ -44,11 +44,11 @@ export function AdminPartners() {
   };
   return (
     <div className="space-y-6">
-      <h1 className="font-serif text-4xl">Partner requests</h1>
+      <h1 className="font-serif text-2xl font-bold tracking-tight sm:text-3xl">Partner requests</h1>
       {loading ? <Spinner /> : error ? <ErrorNote error={error} /> : !data.partners.length ? <p className="text-sm text-muted-foreground">No requests yet.</p> : (
         <div className="space-y-3">
           {data.partners.map((p) => (
-            <article key={p.id} className="border border-border p-5 text-sm">
+            <article key={p.id} className="surface p-5 text-sm">
               <div className="flex flex-wrap justify-between gap-3">
                 <div>
                   <p className="font-serif text-xl">{p.business} <span className="text-xs uppercase tracking-[0.18em] text-primary">{p.partner_type}</span></p>
@@ -74,11 +74,11 @@ export function AdminCommunity() {
   const act = async (path, opts) => { try { await api(path, opts); reload(); } catch (e) { toast(e.message, 'error'); } };
   return (
     <div className="space-y-6">
-      <h1 className="font-serif text-4xl">Style Board</h1>
+      <h1 className="font-serif text-2xl font-bold tracking-tight sm:text-3xl">Style Board</h1>
       {loading ? <Spinner /> : error ? <ErrorNote error={error} /> : !data.posts.length ? <p className="text-sm text-muted-foreground">No posts yet.</p> : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {data.posts.map((p) => (
-            <article key={p.id} className="border border-border">
+            <article key={p.id} className="surface overflow-hidden">
               <img src={p.image} alt="" className="aspect-square w-full object-cover" />
               <div className="space-y-3 p-4 text-sm">
                 <p>{p.caption}</p>
@@ -123,8 +123,8 @@ export function AdminContent() {
   return (
     <div className="space-y-12">
       <section className="space-y-5">
-        <h1 className="font-serif text-4xl">Watch Drops</h1>
-        <form onSubmit={addDrop} className="grid gap-4 border border-border p-5 sm:grid-cols-2">
+        <h1 className="font-serif text-2xl font-bold tracking-tight sm:text-3xl">Watch Drops</h1>
+        <form onSubmit={addDrop} className="surface grid gap-4 p-5 sm:grid-cols-2">
           <Field label="Title"><input className="field" value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} required /></Field>
           <Field label="Release date & time"><input type="datetime-local" className="field" value={d.releaseAt} onChange={(e) => setD({ ...d, releaseAt: e.target.value })} required /></Field>
           <Field label="Product">
@@ -145,7 +145,7 @@ export function AdminContent() {
       </section>
 
       <section className="space-y-5">
-        <h2 className="font-serif text-4xl">Policies</h2>
+        <h2 className="font-serif text-2xl font-bold tracking-tight sm:text-3xl">Policies</h2>
         {policies.data?.policies.map((p) => (
           editing?.slug === p.slug ? (
             <form key={p.slug} onSubmit={savePolicy} className="space-y-3 border border-primary/40 p-5">

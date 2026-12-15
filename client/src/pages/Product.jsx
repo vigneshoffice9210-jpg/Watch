@@ -161,7 +161,7 @@ function Reviews({ productId, reviews, onReviewed }) {
   };
 
   return (
-    <section id="reviews" className="border-t border-border/60 bg-deep">
+    <section id="reviews" className="border-t border-border bg-muted">
       <div className="container-x grid gap-12 py-16 lg:grid-cols-[1fr_1.3fr]">
         <div>
           <p className="eyebrow mb-4">Reviews</p>

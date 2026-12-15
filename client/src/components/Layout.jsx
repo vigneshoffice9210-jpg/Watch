@@ -14,15 +14,23 @@ const NAV = [
   { to: '/budget', label: 'By budget' },
 ];
 
-export function Logo({ compact }) {
+/**
+ * Brand lockup. size="sm" fits narrow spaces such as the admin sidebar;
+ * subtitle replaces the tagline line (e.g. "Admin panel").
+ */
+export function Logo({ compact, size = 'md', subtitle }) {
+  const sm = size === 'sm';
+  const tagline = subtitle ?? (compact ? null : BRAND.tagline);
   return (
-    <Link to="/" className="group flex items-center gap-2.5" aria-label="Basha Gadgets home">
-      <Emblem className="h-10 w-10 drop-shadow-[0_0_10px_rgb(var(--gold-rgb)/0.55)] transition-transform duration-700 ease-out group-hover:rotate-[360deg] sm:h-11 sm:w-11" />
-      <span className="leading-none">
-        <span className="block font-serif text-[1.55rem] font-extrabold italic tracking-[0.02em] sm:text-[1.8rem]">
-          <span className="text-chrome">BASHA</span><span className="text-hero-red">GADGETS</span>
+    <Link to="/" className="group flex min-w-0 items-center gap-2.5" aria-label="Basha Gadgets home">
+      <Emblem className={cx('shrink-0 transition-transform duration-700 ease-out group-hover:rotate-[360deg]', sm ? 'h-9 w-9' : 'h-10 w-10 sm:h-11 sm:w-11')} />
+      <span className="min-w-0 leading-none">
+        <span className={cx('block whitespace-nowrap font-serif font-extrabold tracking-[-0.01em]', sm ? 'text-[1.05rem]' : 'text-[1.3rem] sm:text-[1.5rem]')}>
+          <span className="text-chrome">BASHA</span> <span className="text-hero-red">GADGETS</span>
         </span>
-        {!compact && <span className="mt-0.5 block text-[8px] font-medium uppercase tracking-[0.42em] text-foreground/80 sm:text-[9px]">{BRAND.tagline}</span>}
+        {tagline && (
+          <span className={cx('mt-1 block font-medium uppercase', sm ? 'text-[9px] tracking-[0.28em] text-gold/90' : 'text-[8px] tracking-[0.38em] text-foreground/70 sm:text-[9px]')}>{tagline}</span>
+        )}
       </span>
     </Link>
   );
@@ -39,12 +47,12 @@ function Header({ onMenu }) {
   }, []);
 
   return (
-    <header className={cx('animate-slide-down sticky top-0 z-40 border-b transition-all duration-500', scrolled ? 'border-border/70 bg-background/85 shadow-[0_10px_30px_-15px_rgb(0_0_0/0.6)] backdrop-blur-md' : 'border-transparent bg-background/40 backdrop-blur-sm')}>
+    <header className={cx('on-navy animate-slide-down sticky top-0 z-40 border-b border-white/10 transition-all duration-500', scrolled ? 'bg-background/95 shadow-[0_10px_30px_-15px_rgb(var(--navy-rgb)/0.7)] backdrop-blur-md' : 'bg-background')}>
       <div className="container-x flex h-18 items-center justify-between gap-4 py-3">
         <Logo />
         <nav className="hidden items-center gap-8 lg:flex">
           {NAV.map((n) => (
-            <NavLink key={n.to} to={n.to} className={({ isActive }) => cx('nav-link text-[11px] uppercase tracking-[0.24em] transition-colors hover:text-primary', isActive ? 'active text-primary' : 'text-foreground/80')}>
+            <NavLink key={n.to} to={n.to} className={({ isActive }) => cx('nav-link text-[12px] font-medium uppercase tracking-[0.14em] transition-colors hover:text-primary', isActive ? 'active text-primary' : 'text-foreground/85')}>
               {n.label}
             </NavLink>
           ))}
@@ -89,7 +97,7 @@ function Drawer({ open, onClose }) {
   return (
     <div className={cx('fixed inset-0 z-50 transition', open ? 'pointer-events-auto' : 'pointer-events-none')} aria-hidden={!open}>
       <div className={cx('absolute inset-0 bg-black/70 transition-opacity duration-300', open ? 'opacity-100' : 'opacity-0')} onClick={onClose} />
-      <aside className={cx('absolute right-0 top-0 flex h-full w-full max-w-sm flex-col border-l border-gold/20 bg-deep/95 backdrop-blur-xl transition-transform duration-500 ease-[cubic-bezier(.16,1,.3,1)]', open ? 'drawer-open translate-x-0' : 'translate-x-full')}>
+      <aside className={cx('on-navy absolute right-0 top-0 flex h-full w-full max-w-sm flex-col border-l border-gold/30 bg-deep backdrop-blur-xl transition-transform duration-500 ease-[cubic-bezier(.16,1,.3,1)]', open ? 'drawer-open translate-x-0' : 'translate-x-full')}>
         <div className="flex items-center justify-between border-b border-border/70 px-6 py-5">
           <Logo compact />
           <button onClick={onClose} className="flex h-10 w-10 items-center justify-center hover:text-primary" aria-label="Close menu"><X className="h-5 w-5" /></button>
@@ -99,7 +107,7 @@ function Drawer({ open, onClose }) {
           <ul className="space-y-0.5">
             {EXPERIENCES.map((e, i) => (
               <li key={e.to} className="drawer-item" style={stagger(i, 40, 14)}>
-                <NavLink to={e.to} onClick={onClose} className={({ isActive }) => cx('group flex items-center justify-between py-2.5 font-serif text-xl transition-all duration-300 hover:translate-x-1.5 hover:text-primary', isActive && 'text-primary')}>
+                <NavLink to={e.to} onClick={onClose} className={({ isActive }) => cx('group flex items-center justify-between py-2.5 font-serif text-lg font-semibold transition-all duration-300 hover:translate-x-1.5 hover:text-primary', isActive && 'text-primary')}>
                   {e.label}
                   <ArrowUpRight className="h-4 w-4 -translate-x-2 opacity-0 transition-all duration-300 group-hover:translate-x-0 group-hover:opacity-100" />
                 </NavLink>
@@ -133,7 +141,7 @@ function Drawer({ open, onClose }) {
 
 function Footer() {
   return (
-    <footer className="mt-24 border-t border-gold/20 bg-deep">
+    <footer className="on-navy mt-24 border-t-4 border-gold bg-deep">
       <div className="gold-line animate-draw opacity-50" />
       <div className="container-x grid gap-12 py-16 md:grid-cols-[1.2fr_2fr_1fr]">
         <div data-reveal>
@@ -173,12 +181,12 @@ function Footer() {
   );
 }
 
-function Toasts() {
+export function Toasts() {
   const { toasts } = useStore();
   return (
     <div className="pointer-events-none fixed bottom-5 left-1/2 z-[60] flex w-full max-w-sm -translate-x-1/2 flex-col gap-2 px-4">
       {toasts.map((t) => (
-        <div key={t.id} className={cx('animate-toast glass rounded-md border px-4 py-3 text-sm shadow-2xl', t.tone === 'error' ? 'border-destructive/50 text-destructive' : 'border-primary/40')}>
+        <div key={t.id} className={cx('animate-toast rounded-lg border-l-4 bg-navy px-4 py-3 text-sm font-medium text-white shadow-2xl', t.tone === 'error' ? 'border-destructive' : 'border-gold')}>
           {t.message}
         </div>
       ))}

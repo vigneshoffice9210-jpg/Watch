@@ -2,6 +2,9 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import { pool, q, one, deriveStockStatus } from '../db.js';
 import { optionalAuth, requireAuth, requireAdmin } from '../middleware/auth.js';
+import { getSettings, publicPaymentSettings } from '../settings.js';
+import { createOrder as createRzpOrder, credsFrom, refundPayment, verifyPaymentSignature } from '../razorpay.js';
+import { markRazorpayPaid, restock } from '../orderOps.js';
 
 const r = Router();
 
@@ -29,6 +32,9 @@ async function withItems(orders) {
     paymentMethod: o.payment_method,
     paymentRef: o.payment_ref,
     paymentStatus: o.payment_status,
+    razorpayOrderId: o.razorpay_order_id || null,
+    razorpayPaymentId: o.razorpay_payment_id || null,
+    refundRef: o.refund_ref || null,
     status: o.status,
     createdAt: o.created_at,
     items: items.filter((i) => i.order_id === o.id).map((i) => ({
@@ -78,11 +84,17 @@ r.post('/', optionalAuth, async (req, res, next) => {
   const missing = required.filter((k) => !String(b[k] || '').trim());
   if (missing.length) return res.status(400).json({ error: 'Please complete all delivery details.', fields: missing });
   if (!/^\d{6}$/.test(String(b.pincode).trim())) return res.status(400).json({ error: 'Please enter a valid 6-digit PIN code.' });
-  if (!['cod', 'upi'].includes(b.paymentMethod)) return res.status(400).json({ error: 'Please choose a payment method.' });
+  if (!['cod', 'upi', 'razorpay'].includes(b.paymentMethod)) return res.status(400).json({ error: 'Please choose a payment method.' });
   if (b.paymentMethod === 'upi' && !String(b.paymentRef || '').trim()) return res.status(400).json({ error: 'Please enter your UPI transaction reference.' });
+  if (b.paymentMethod === 'razorpay') b.paymentRef = null;
 
   let conn;
   try {
+    const settings = await getSettings();
+    const methods = publicPaymentSettings(settings);
+    const available = { cod: methods.cod, upi: methods.upi.enabled, razorpay: methods.razorpay.enabled };
+    if (!available[b.paymentMethod]) return res.status(400).json({ error: 'That payment method is not available right now. Please choose another.' });
+
     const priced = await quote(b.items || [], !!b.giftWrap);
     if (priced.problems.length) return res.status(409).json({ error: priced.problems[0].message, problems: priced.problems });
     if (!priced._lines.length) return res.status(400).json({ error: 'Your selection is empty.' });
@@ -116,15 +128,51 @@ r.post('/', optionalAuth, async (req, res, next) => {
     // Rewards: 1 point per ₹100
     if (req.user?.id) await conn.query('UPDATE users SET points = points + ? WHERE id = ?', [Math.floor(priced.subtotal / 100), req.user.id]);
     await conn.commit();
+    conn.release();
+    conn = null;
+
+    // Online payment: open a Razorpay order for the exact total. If Razorpay is unreachable, undo the order.
+    let razorpay = null;
+    if (b.paymentMethod === 'razorpay') {
+      try {
+        const rz = await createRzpOrder(credsFrom(settings), { amount: priced.total, receipt: orderNumber, notes: { order_number: orderNumber } });
+        await q('UPDATE orders SET razorpay_order_id = ? WHERE id = ?', [rz.id, result.insertId]);
+        razorpay = {
+          keyId: settings.razorpay_key_id, orderId: rz.id, amount: rz.amount, currency: rz.currency,
+          prefill: { name: b.customerName.trim(), email: b.email.trim().toLowerCase(), contact: b.phone.trim() },
+        };
+      } catch (err) {
+        await restock(result.insertId);
+        await q("UPDATE orders SET status = 'cancelled', notes = CONCAT_WS(' | ', notes, 'Razorpay order could not be created') WHERE id = ?", [result.insertId]);
+        console.error('Razorpay order failed:', err.message);
+        return res.status(502).json({ error: 'Online payment is unavailable right now. Please try again or choose another payment method.' });
+      }
+    }
 
     const [order] = await withItems(await q('SELECT * FROM orders WHERE id = ?', [result.insertId]));
-    res.status(201).json({ order });
+    res.status(201).json({ order, razorpay });
   } catch (e) {
     if (conn) await conn.rollback().catch(() => {});
     next(e);
   } finally {
     conn?.release();
   }
+});
+
+/** POST /api/orders/:orderNumber/razorpay/verify — called by checkout after Razorpay reports success. */
+r.post('/:orderNumber/razorpay/verify', async (req, res, next) => {
+  try {
+    const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = req.body || {};
+    const o = await one("SELECT * FROM orders WHERE order_number = ? AND payment_method = 'razorpay'", [String(req.params.orderNumber).toUpperCase()]);
+    if (!o || !o.razorpay_order_id || o.razorpay_order_id !== orderId) return res.status(404).json({ error: 'Order not found.' });
+    const settings = await getSettings();
+    if (!verifyPaymentSignature({ orderId, paymentId, signature, secret: settings.razorpay_key_secret })) {
+      return res.status(400).json({ error: 'We could not verify this payment. If money was deducted, contact us with your order number.' });
+    }
+    await markRazorpayPaid(o.id, paymentId);
+    const [order] = await withItems(await q('SELECT * FROM orders WHERE id = ?', [o.id]));
+    res.json({ order });
+  } catch (e) { next(e); }
 });
 
 /** GET /api/orders/mine */
@@ -159,29 +207,32 @@ r.post('/:id/cancel', requireAuth, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-/** Called when an order is cancelled: returns stock and takes back the reward points it earned. */
-async function restock(orderId) {
-  const order = await one('SELECT user_id, subtotal FROM orders WHERE id = ?', [orderId]);
-  if (order?.user_id) {
-    await q('UPDATE users SET points = GREATEST(0, points - ?) WHERE id = ?', [Math.floor(Number(order.subtotal) / 100), order.user_id]);
-  }
-  const items = await q('SELECT product_id, qty FROM order_items WHERE order_id = ? AND product_id IS NOT NULL', [orderId]);
-  for (const i of items) {
-    const p = await one('SELECT stock, stock_status FROM products WHERE id = ?', [i.product_id]);
-    if (!p || p.stock_status === 'preorder') continue;
-    const s = p.stock + i.qty;
-    await q('UPDATE products SET stock = ?, stock_status = ? WHERE id = ?', [s, deriveStockStatus(s, p.stock_status), i.product_id]);
-  }
-}
-
 /* ---------------- Admin ---------------- */
+
+/** POST /api/orders/:id/refund — full refund of a Razorpay payment. */
+r.post('/:id/refund', requireAdmin, async (req, res, next) => {
+  try {
+    const o = await one('SELECT * FROM orders WHERE id = ?', [req.params.id]);
+    if (!o) return res.status(404).json({ error: 'Order not found.' });
+    if (o.payment_method !== 'razorpay' || !o.razorpay_payment_id) return res.status(400).json({ error: 'Only online (Razorpay) payments can be refunded from here. Refund COD and UPI orders manually.' });
+    if (o.payment_status !== 'paid') return res.status(400).json({ error: 'This order is not marked as paid.' });
+    const refund = await refundPayment(credsFrom(await getSettings()), o.razorpay_payment_id, { order_number: o.order_number });
+    await q("UPDATE orders SET payment_status = 'refunded', refund_ref = ? WHERE id = ?", [refund.id, o.id]);
+    const [order] = await withItems(await q('SELECT * FROM orders WHERE id = ?', [o.id]));
+    res.json({ order, refund: { id: refund.id, amount: refund.amount / 100, status: refund.status } });
+  } catch (e) {
+    if (e.name === 'RazorpayError') return res.status(e.status).json({ error: e.message });
+    next(e);
+  }
+});
 
 r.get('/', requireAdmin, async (req, res, next) => {
   try {
-    const { status, q: search } = req.query;
+    const { status, payment, q: search } = req.query;
     const where = [];
     const params = [];
     if (status) { where.push('status = ?'); params.push(status); }
+    if (payment) { where.push('payment_status = ?'); params.push(payment); if (payment === 'pending') where.push("status <> 'cancelled'"); }
     if (search) { where.push('(order_number LIKE ? OR customer_name LIKE ? OR email LIKE ? OR phone LIKE ?)'); params.push(...Array(4).fill(`%${search}%`)); }
     const orders = await q(`SELECT * FROM orders ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY created_at DESC LIMIT 500`, params);
     res.json({ orders: await withItems(orders) });

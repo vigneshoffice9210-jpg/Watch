@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Nov 18, 2026 at 12:05 PM
+-- Generation Time: Dec 15, 2026 at 06:18 PM
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.3.36
 
@@ -143,13 +143,23 @@ CREATE TABLE `orders` (
   `shipping` decimal(10,2) NOT NULL DEFAULT 0.00,
   `discount` decimal(10,2) NOT NULL DEFAULT 0.00,
   `total` decimal(10,2) NOT NULL,
-  `payment_method` enum('cod','upi') NOT NULL DEFAULT 'cod',
+  `payment_method` enum('cod','upi','razorpay') NOT NULL DEFAULT 'cod',
   `payment_ref` varchar(120) DEFAULT NULL,
   `payment_status` enum('pending','paid','refunded') NOT NULL DEFAULT 'pending',
+  `razorpay_order_id` varchar(64) DEFAULT NULL,
+  `razorpay_payment_id` varchar(64) DEFAULT NULL,
+  `refund_ref` varchar(64) DEFAULT NULL,
   `status` enum('placed','confirmed','shipped','delivered','cancelled') NOT NULL DEFAULT 'placed',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Dumping data for table `orders`
+--
+
+INSERT INTO `orders` (`id`, `order_number`, `user_id`, `customer_name`, `email`, `phone`, `address_line1`, `address_line2`, `city`, `state`, `pincode`, `notes`, `gift_wrap`, `subtotal`, `shipping`, `discount`, `total`, `payment_method`, `payment_ref`, `payment_status`, `razorpay_order_id`, `razorpay_payment_id`, `refund_ref`, `status`, `created_at`, `updated_at`) VALUES
+(3, 'EVR-261215-6252F5', 1, 'Store Admin', 'admin@everentia.local', '8667294992', 'no82 vel nagar maduravoyal', NULL, 'chennai', 'Tamil Nadu', '600095', NULL, 0, 4998.00, 0.00, 0.00, 4998.00, 'cod', NULL, 'pending', NULL, NULL, NULL, 'delivered', '2026-12-15 12:46:04', '2026-12-15 12:47:54');
 
 -- --------------------------------------------------------
 
@@ -167,6 +177,13 @@ CREATE TABLE `order_items` (
   `price` decimal(10,2) NOT NULL,
   `qty` int(11) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Dumping data for table `order_items`
+--
+
+INSERT INTO `order_items` (`id`, `order_id`, `product_id`, `name`, `brand`, `image`, `price`, `qty`) VALUES
+(3, 3, 1, 'Meridian Classic Ivory Dial', 'Kairos', '/watches/kairos-meridian-classic.svg', 2499.00, 2);
 
 -- --------------------------------------------------------
 
@@ -248,12 +265,12 @@ CREATE TABLE `products` (
 --
 
 INSERT INTO `products` (`id`, `slug`, `name`, `brand`, `type`, `gender`, `price`, `mrp`, `stock`, `stock_status`, `description`, `specs`, `tags`, `image`, `try_on_image`, `images`, `is_featured`, `is_new`, `is_vault`, `is_active`, `created_at`, `updated_at`) VALUES
-(1, 'kairos-meridian-classic', 'Meridian Classic Ivory Dial', 'Kairos', 'classic', 'men', 2499.00, 3499.00, 12, 'in_stock', 'A warm gold case framing an ivory sunray dial, finished on a hand-stitched brown leather strap. A quiet dress watch made for evenings and boardrooms alike.', '{\"Case size\":\"40 mm\",\"Movement\":\"Japanese quartz\",\"Water resistance\":\"30 m\",\"Strap\":\"Genuine leather\",\"Glass\":\"Mineral crystal\"}', '[\"formal\",\"gift\",\"brown\",\"beige\"]', '/watches/kairos-meridian-classic.svg', '/watches/kairos-meridian-classic.svg', '[\"/watches/kairos-meridian-classic.svg\"]', 1, 0, 0, 1, '2026-11-18 09:53:20', '2026-11-18 09:53:20'),
+(1, 'kairos-meridian-classic', 'Meridian Classic Ivory Dial', 'Kairos', 'classic', 'men', 2499.00, 3499.00, 10, 'in_stock', 'A warm gold case framing an ivory sunray dial, finished on a hand-stitched brown leather strap. A quiet dress watch made for evenings and boardrooms alike.', '{\"Case size\":\"40 mm\",\"Movement\":\"Japanese quartz\",\"Water resistance\":\"30 m\",\"Strap\":\"Genuine leather\",\"Glass\":\"Mineral crystal\"}', '[\"formal\",\"gift\",\"brown\",\"beige\"]', '/watches/kairos-meridian-classic.svg', '/watches/kairos-meridian-classic.svg', '[\"/watches/kairos-meridian-classic.svg\"]', 1, 0, 0, 1, '2026-11-18 09:53:20', '2026-12-15 13:05:00'),
 (2, 'maison-orlo-noir-chronograph', 'Noir Gunmetal Chronograph-Style Watch', 'Maison Orlo', 'statement', 'men', 1699.00, 2399.00, 3, 'low_stock', 'Gunmetal case and bracelet with a deep black dial and three sub-dials. Bold, architectural and built to be noticed.', '{\"Case size\":\"44 mm\",\"Movement\":\"Quartz\",\"Water resistance\":\"50 m\",\"Strap\":\"Stainless steel bracelet\",\"Glass\":\"Mineral crystal\"}', '[\"party\",\"black\",\"grey\"]', '/watches/maison-orlo-noir-chronograph.svg', '/watches/maison-orlo-noir-chronograph.svg', '[\"/watches/maison-orlo-noir-chronograph.svg\"]', 1, 1, 0, 1, '2026-11-18 09:53:20', '2026-11-18 09:53:20'),
 (3, 'nordhavn-glacier-integrated', 'Glacier Ice Blue Integrated Bracelet', 'Nordhavn', 'sport', 'unisex', 2999.00, 3999.00, 2, 'low_stock', 'A cushion case flowing into an integrated steel bracelet, with an ice-blue textured dial that catches every angle of light.', '{\"Case size\":\"40 mm\",\"Movement\":\"Quartz\",\"Water resistance\":\"100 m\",\"Strap\":\"Integrated steel bracelet\",\"Glass\":\"Sapphire-coated\"}', '[\"casual\",\"blue\",\"white\",\"grey\"]', '/watches/nordhavn-glacier-integrated.svg', '/watches/nordhavn-glacier-integrated.svg', '[\"/watches/nordhavn-glacier-integrated.svg\"]', 1, 1, 0, 1, '2026-11-18 09:53:20', '2026-11-18 09:53:20'),
 (4, 'aeterna-rose-petite', 'Rose Petite Mesh Watch', 'Aeterna', 'dress', 'women', 1299.00, 1899.00, 18, 'in_stock', 'Delicate rose-gold tones, a blush dial and a fine Milanese mesh strap. Small in size, generous in presence.', '{\"Case size\":\"32 mm\",\"Movement\":\"Quartz\",\"Water resistance\":\"30 m\",\"Strap\":\"Milanese mesh\",\"Glass\":\"Mineral crystal\"}', '[\"formal\",\"gift\",\"pink\",\"beige\",\"white\"]', '/watches/aeterna-rose-petite.svg', '/watches/aeterna-rose-petite.svg', '[\"/watches/aeterna-rose-petite.svg\"]', 0, 0, 0, 1, '2026-11-18 09:53:20', '2026-11-18 09:53:20'),
-(5, 'valmont-field-explorer', 'Field Explorer Olive Dial', 'Valmont & Co', 'sport', 'men', 899.00, 1299.00, 25, 'in_stock', 'Military-inspired legibility with bold numerals, an olive dial and a durable woven nylon strap. Ready for trails and weekdays.', '{\"Case size\":\"41 mm\",\"Movement\":\"Quartz\",\"Water resistance\":\"50 m\",\"Strap\":\"Nylon\",\"Glass\":\"Mineral crystal\"}', '[\"casual\",\"outdoor\",\"green\",\"brown\"]', '/watches/valmont-field-explorer.svg', '/watches/valmont-field-explorer.svg', '[\"/watches/valmont-field-explorer.svg\"]', 0, 0, 0, 1, '2026-11-18 09:53:20', '2026-11-18 09:53:20'),
-(6, 'solenne-midnight-moon', 'Midnight Moonphase Gold', 'Solenne', 'statement', 'unisex', 4499.00, 5999.00, 6, 'in_stock', 'A navy dial scattered with a moonphase window, set in a polished gold case on navy leather with gold stitching.', '{\"Case size\":\"41 mm\",\"Movement\":\"Quartz with moonphase\",\"Water resistance\":\"30 m\",\"Strap\":\"Leather\",\"Glass\":\"Sapphire-coated\"}', '[\"formal\",\"party\",\"gift\",\"blue\",\"black\"]', '/watches/solenne-midnight-moon.svg', '/watches/solenne-midnight-moon.svg', '[\"/watches/solenne-midnight-moon.svg\"]', 1, 0, 0, 1, '2026-11-18 09:53:20', '2026-11-18 09:53:20'),
+(5, 'valmont-field-explorer', 'Field Explorer Olive Dial', 'Valmont & Co', 'sport', 'men', 899.00, 1299.00, 25, 'in_stock', 'Military-inspired legibility with bold numerals, an olive dial and a durable woven nylon strap. Ready for trails and weekdays.', '{\"Case size\":\"41 mm\",\"Movement\":\"Quartz\",\"Water resistance\":\"50 m\",\"Strap\":\"Nylon\",\"Glass\":\"Mineral crystal\"}', '[\"casual\",\"outdoor\",\"green\",\"brown\"]', '/watches/valmont-field-explorer.svg', '/watches/valmont-field-explorer.svg', '[\"/watches/valmont-field-explorer.svg\"]', 0, 0, 0, 1, '2026-11-18 09:53:20', '2026-12-15 13:05:00'),
+(6, 'solenne-midnight-moon', 'Midnight Moonphase Gold', 'Solenne', 'statement', 'unisex', 4499.00, 5999.00, 6, 'in_stock', 'A navy dial scattered with a moonphase window, set in a polished gold case on navy leather with gold stitching.', '{\"Case size\":\"41 mm\",\"Movement\":\"Quartz with moonphase\",\"Water resistance\":\"30 m\",\"Strap\":\"Leather\",\"Glass\":\"Sapphire-coated\"}', '[\"formal\",\"party\",\"gift\",\"blue\",\"black\"]', '/watches/solenne-midnight-moon.svg', '/watches/solenne-midnight-moon.svg', '[\"/watches/solenne-midnight-moon.svg\"]', 1, 0, 0, 1, '2026-11-18 09:53:20', '2026-12-15 13:04:54'),
 (7, 'kairos-tide-diver', 'Tide Diver Ocean Blue', 'Kairos', 'sport', 'men', 1999.00, 2799.00, 9, 'in_stock', 'A rotating black bezel and an ocean-blue dial on a comfortable rubber strap. Made for the water, styled for the street.', '{\"Case size\":\"42 mm\",\"Movement\":\"Quartz\",\"Water resistance\":\"200 m\",\"Strap\":\"Rubber\",\"Glass\":\"Mineral crystal\"}', '[\"casual\",\"outdoor\",\"blue\",\"black\"]', '/watches/kairos-tide-diver.svg', '/watches/kairos-tide-diver.svg', '[\"/watches/kairos-tide-diver.svg\"]', 0, 1, 0, 1, '2026-11-18 09:53:20', '2026-11-18 09:53:54'),
 (8, 'nordhavn-shock-digital-pro', 'Shock Pro Analog-Digital Sports Watch', 'Nordhavn', 'sport', 'unisex', 1499.00, 2499.00, 0, 'preorder', 'Tough resin construction, analog-digital display, stopwatch and backlight. Built to take a hit and keep time.', '{\"Case size\":\"48 mm\",\"Movement\":\"Analog-digital quartz\",\"Water resistance\":\"200 m\",\"Strap\":\"Resin\",\"Features\":\"Stopwatch, alarm, LED light\"}', '[\"casual\",\"outdoor\",\"black\"]', '/watches/nordhavn-shock-digital-pro.svg', '/watches/nordhavn-shock-digital-pro.svg', '[\"/watches/nordhavn-shock-digital-pro.svg\"]', 1, 1, 0, 1, '2026-11-18 09:53:20', '2026-11-18 09:53:20'),
 (9, 'aeterna-heritage-gold', 'Heritage Champagne Gold', 'Aeterna', 'classic', 'men', 5499.00, 7499.00, 4, 'in_stock', 'A full gold bracelet watch with a champagne dial. A heritage piece meant to be handed down.', '{\"Case size\":\"40 mm\",\"Movement\":\"Automatic\",\"Water resistance\":\"50 m\",\"Strap\":\"Gold-tone steel bracelet\",\"Glass\":\"Sapphire crystal\"}', '[\"formal\",\"wedding\",\"gift\",\"beige\",\"brown\"]', '/watches/aeterna-heritage-gold.svg', '/watches/aeterna-heritage-gold.svg', '[\"/watches/aeterna-heritage-gold.svg\"]', 0, 0, 1, 1, '2026-11-18 09:53:20', '2026-11-18 09:53:20'),
@@ -322,6 +339,18 @@ INSERT INTO `reviews` (`id`, `product_id`, `user_id`, `author_name`, `rating`, `
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `settings`
+--
+
+CREATE TABLE `settings` (
+  `k` varchar(100) NOT NULL,
+  `v` text DEFAULT NULL,
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `users`
 --
 
@@ -341,7 +370,7 @@ CREATE TABLE `users` (
 --
 
 INSERT INTO `users` (`id`, `name`, `email`, `phone`, `password_hash`, `role`, `points`, `created_at`) VALUES
-(1, 'Store Admin', 'admin@everentia.local', NULL, '$2a$10$8EWSCJyhSpIJDIaBacc8n.vhpAHvIO0H3yhe8T4MxILYiGyhNh65e', 'admin', 0, '2026-11-18 09:53:20');
+(1, 'Store Admin', 'admin@everentia.local', NULL, '$2a$10$8EWSCJyhSpIJDIaBacc8n.vhpAHvIO0H3yhe8T4MxILYiGyhNh65e', 'admin', 49, '2026-11-18 09:53:20');
 
 --
 -- Indexes for dumped tables
@@ -390,7 +419,8 @@ ALTER TABLE `drop_alerts`
 ALTER TABLE `orders`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `order_number` (`order_number`),
-  ADD KEY `user_id` (`user_id`);
+  ADD KEY `user_id` (`user_id`),
+  ADD KEY `idx_orders_rzp_order` (`razorpay_order_id`);
 
 --
 -- Indexes for table `order_items`
@@ -432,6 +462,12 @@ ALTER TABLE `reviews`
   ADD KEY `user_id` (`user_id`);
 
 --
+-- Indexes for table `settings`
+--
+ALTER TABLE `settings`
+  ADD PRIMARY KEY (`k`);
+
+--
 -- Indexes for table `users`
 --
 ALTER TABLE `users`
@@ -452,7 +488,7 @@ ALTER TABLE `capsules`
 -- AUTO_INCREMENT for table `care_articles`
 --
 ALTER TABLE `care_articles`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=21;
 
 --
 -- AUTO_INCREMENT for table `community_posts`
@@ -476,13 +512,13 @@ ALTER TABLE `drop_alerts`
 -- AUTO_INCREMENT for table `orders`
 --
 ALTER TABLE `orders`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
 
 --
 -- AUTO_INCREMENT for table `order_items`
 --
 ALTER TABLE `order_items`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
 
 --
 -- AUTO_INCREMENT for table `partners`
@@ -494,13 +530,13 @@ ALTER TABLE `partners`
 -- AUTO_INCREMENT for table `policies`
 --
 ALTER TABLE `policies`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=21;
 
 --
 -- AUTO_INCREMENT for table `products`
 --
 ALTER TABLE `products`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=18;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=19;
 
 --
 -- AUTO_INCREMENT for table `reviews`
@@ -512,7 +548,7 @@ ALTER TABLE `reviews`
 -- AUTO_INCREMENT for table `users`
 --
 ALTER TABLE `users`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
 
 --
 -- Constraints for dumped tables

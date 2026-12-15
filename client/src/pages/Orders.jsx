@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { useApi, useTitle } from '../lib/hooks';
 import { api } from '../lib/api';
-import { formatDate, formatPrice } from '../lib/format';
+import { formatDate, formatPrice, paymentLabel } from '../lib/format';
 import { Button, Empty, ErrorNote, Field, PageHeader, Spinner, cx } from '../components/ui';
 
 const STEPS = ['placed', 'confirmed', 'shipped', 'delivered'];
@@ -19,7 +19,7 @@ export function OrderCard({ order, onCancel }) {
         </div>
         <div className="text-right text-sm">
           <p>{formatPrice(order.total)}</p>
-          <p className="text-xs text-muted-foreground">{formatDate(order.createdAt)} · {order.paymentMethod === 'cod' ? 'Cash on delivery' : 'UPI'} ({order.paymentStatus})</p>
+          <p className="text-xs text-muted-foreground">{formatDate(order.createdAt)} · {paymentLabel(order.paymentMethod)} ({order.paymentStatus})</p>
         </div>
       </header>
       <div className="px-5 py-5">

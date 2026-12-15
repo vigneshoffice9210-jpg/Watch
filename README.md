@@ -59,3 +59,12 @@ server/
 - Sample products, brands and images are placeholders. Replace them from the admin panel.
 - Try-on images work best as transparent PNG/SVG with the watch vertical (strap top to bottom).
 - UPI payments are confirmed manually: the customer enters the UTR and you mark the order paid in admin. Add a payment gateway (Razorpay, Cashfree) in `server/src/routes/orders.js` if you need automatic capture.
+
+## Payments & Razorpay
+Admin → **Payments** controls how customers pay:
+- **Razorpay (online)**: paste your Key ID and Key Secret (Razorpay Dashboard → Account & Settings → API Keys), click *Test connection*, turn on *Accept online payments* and save. Start with `rzp_test_` keys; switch to `rzp_live_` keys after KYC.
+- **Webhook (recommended in production)**: in Razorpay → Settings → Webhooks add `https://YOUR-DOMAIN/api/razorpay/webhook` with the events `payment.captured` and `order.paid`, and paste the same secret in Admin → Payments.
+- **Cash on delivery** and **UPI (manual)** can be switched on or off; the UPI ID is set there too.
+
+How it works: checkout creates the order, opens Razorpay for the exact total, and the server verifies Razorpay's signature before marking the order paid. Unpaid online orders release their stock after 30 minutes. Paid online orders can be refunded from Admin → Orders.
+Keys can also come from `server/.env` (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`); values saved in the admin panel take priority. The database is upgraded automatically when the API starts.

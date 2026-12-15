@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Pencil, Plus, Trash2, X } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Download, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
+import { ImportDialog, exportProducts } from './ProductBulk';
 import { useProducts } from '../../lib/hooks';
 import { useStore } from '../../context/StoreContext';
 import { api } from '../../lib/api';
@@ -41,10 +43,10 @@ function ProductForm({ initial, onClose, onSaved }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 p-4" onClick={onClose}>
-      <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="relative mx-auto my-8 grid max-w-3xl gap-4 border border-gold/40 bg-card p-6 sm:grid-cols-2">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-navy/60 p-4 backdrop-blur-sm" onClick={onClose}>
+      <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="relative mx-auto my-8 grid max-w-3xl gap-4 rounded-xl border border-border bg-card p-6 shadow-2xl sm:grid-cols-2">
         <button type="button" onClick={onClose} className="absolute right-3 top-3 h-9 w-9 hover:text-primary" aria-label="Close"><X className="mx-auto h-5 w-5" /></button>
-        <h2 className="font-serif text-3xl sm:col-span-2">{initial ? 'Edit product' : 'New product'}</h2>
+        <h2 className="font-serif text-2xl font-bold sm:col-span-2">{initial ? 'Edit product' : 'New product'}</h2>
         <Field label="Name"><input className="field" value={f.name} onChange={set('name')} required /></Field>
         <Field label="Brand"><input className="field" value={f.brand} onChange={set('brand')} required /></Field>
         <Field label="Slug (URL, optional)"><input className="field" value={f.slug} onChange={set('slug')} placeholder="auto from brand + name" /></Field>
@@ -93,7 +95,16 @@ export default function AdminProducts() {
   const { toast } = useStore();
   const [search, setSearch] = useState('');
   const { products, loading, error, reload } = useProducts({ includeInactive: 1, q: search, sort: 'newest' });
-  const [editing, setEditing] = useState(null);
+  const [params, setParams] = useSearchParams();
+  const [editing, setEditingState] = useState(params.get('new') ? 'new' : null);
+  const setEditing = (v) => { setEditingState(v); if (!v && params.get('new')) setParams({}, { replace: true }); };
+  const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  const doExport = async () => {
+    setExporting(true);
+    try { const n = await exportProducts(); toast(`Exported ${n} products`); } catch (e) { toast(e.message, 'error'); } finally { setExporting(false); }
+  };
 
   const remove = async (p) => {
     if (!window.confirm(`Delete ${p.name}? This cannot be undone.`)) return;
@@ -103,14 +114,27 @@ export default function AdminProducts() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-serif text-4xl">Products</h1>
-        <Button onClick={() => setEditing('new')}><Plus /> Add product</Button>
+        <div>
+          <h1 className="font-serif text-2xl font-bold tracking-tight sm:text-3xl">Products</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Add products one by one, or import and export many at once with a CSV spreadsheet.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={doExport} disabled={exporting}><Download /> {exporting ? 'Exporting…' : 'Export CSV'}</Button>
+          <Button variant="outline" size="sm" onClick={() => setImporting(true)}><Upload /> Import CSV</Button>
+          <Button size="sm" onClick={() => setEditing('new')}><Plus /> Add product</Button>
+        </div>
       </div>
+      {importing && (
+        <ImportDialog
+          onClose={() => setImporting(false)}
+          onDone={(s) => { toast(`Import finished: ${s.create} added, ${s.update} updated`); reload(); }}
+        />
+      )}
       <input className="field max-w-sm" placeholder="Search products…" value={search} onChange={(e) => setSearch(e.target.value)} />
       {loading ? <Spinner /> : error ? <ErrorNote error={error} /> : (
-        <div className="overflow-x-auto border border-border">
+        <div className="surface overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
-            <thead className="border-b border-border text-left text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+            <thead className="border-b border-border bg-muted/70 text-left text-xs font-medium text-muted-foreground">
               <tr><th className="p-3">Product</th><th className="p-3">Type</th><th className="p-3">Price</th><th className="p-3">Stock</th><th className="p-3">Flags</th><th className="p-3" /></tr>
             </thead>
             <tbody>

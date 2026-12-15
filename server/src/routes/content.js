@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { q, one, mapProduct } from '../db.js';
 import { optionalAuth, requireAuth, requireAdmin } from '../middleware/auth.js';
 import { upload, fileUrl } from '../upload.js';
+import { getSettings, publicPaymentSettings } from '../settings.js';
 
 const r = Router();
 
@@ -130,13 +131,26 @@ r.get('/admin/stats', requireAdmin, async (_req, res, next) => {
     const [products] = await q('SELECT COUNT(*) AS n FROM products');
     const lowStock = await q("SELECT id, name, brand, stock, stock_status AS stockStatus FROM products WHERE stock_status IN ('low_stock','out_of_stock') ORDER BY stock");
     const [partners] = await q("SELECT COUNT(*) AS n FROM partners WHERE status = 'new'");
-    const daily = await q(`SELECT DATE(created_at) AS day, SUM(total) AS revenue, COUNT(*) AS orders FROM orders
-      WHERE status <> 'cancelled' AND created_at >= CURDATE() - INTERVAL 13 DAY GROUP BY DATE(created_at) ORDER BY day`);
+    const daily = await q(`SELECT DATE_FORMAT(created_at, '%Y-%m-%d') AS day, SUM(total) AS revenue, COUNT(*) AS orders FROM orders
+      WHERE status <> 'cancelled' AND created_at >= CURDATE() - INTERVAL 13 DAY GROUP BY DATE_FORMAT(created_at, '%Y-%m-%d') ORDER BY day`);
     const top = await q(`SELECT name, brand, SUM(qty) AS sold, SUM(qty*price) AS revenue FROM order_items oi JOIN orders o ON o.id = oi.order_id
       WHERE o.status <> 'cancelled' GROUP BY name, brand ORDER BY sold DESC LIMIT 5`);
+    const [today] = await q("SELECT COUNT(*) AS orders, COALESCE(SUM(total),0) AS revenue FROM orders WHERE status <> 'cancelled' AND created_at >= CURDATE()");
+    const byMethod = await q(`SELECT payment_method AS method, COUNT(*) AS orders, COALESCE(SUM(total),0) AS amount,
+      COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN total END),0) AS paid
+      FROM orders WHERE status <> 'cancelled' GROUP BY payment_method`);
+    const [unpaid] = await q("SELECT COUNT(*) AS n, COALESCE(SUM(total),0) AS amount FROM orders WHERE status <> 'cancelled' AND payment_status = 'pending'");
+    const recent = await q(`SELECT id, order_number AS orderNumber, customer_name AS customerName, total, status, payment_method AS paymentMethod,
+      payment_status AS paymentStatus, created_at AS createdAt FROM orders ORDER BY created_at DESC LIMIT 6`);
+    const settings = await getSettings();
     res.json({
       revenue: Number(rev.revenue), orders: rev.orders, pendingOrders: pending.n, customers: customers.n, products: products.n,
       newPartners: partners.n, lowStock, daily, topProducts: top,
+      today: { orders: today.orders, revenue: Number(today.revenue) },
+      payments: byMethod.map((m) => ({ method: m.method, orders: m.orders, amount: Number(m.amount), paid: Number(m.paid) })),
+      unpaid: { count: unpaid.n, amount: Number(unpaid.amount) },
+      recentOrders: recent,
+      razorpayReady: publicPaymentSettings(settings).razorpay.enabled,
     });
   } catch (e) { next(e); }
 });

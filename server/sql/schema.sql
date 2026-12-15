@@ -59,9 +59,12 @@ CREATE TABLE IF NOT EXISTS orders (
   shipping DECIMAL(10,2) NOT NULL DEFAULT 0,
   discount DECIMAL(10,2) NOT NULL DEFAULT 0,
   total DECIMAL(10,2) NOT NULL,
-  payment_method ENUM('cod','upi') NOT NULL DEFAULT 'cod',
+  payment_method ENUM('cod','upi','razorpay') NOT NULL DEFAULT 'cod',
   payment_ref VARCHAR(120) NULL,
   payment_status ENUM('pending','paid','refunded') NOT NULL DEFAULT 'pending',
+  razorpay_order_id VARCHAR(64) NULL,
+  razorpay_payment_id VARCHAR(64) NULL,
+  refund_ref VARCHAR(64) NULL,
   status ENUM('placed','confirmed','shipped','delivered','cancelled') NOT NULL DEFAULT 'placed',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -167,4 +170,11 @@ CREATE TABLE IF NOT EXISTS reviews (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- Store settings edited from the admin panel (payment methods, Razorpay keys)
+CREATE TABLE IF NOT EXISTS settings (
+  k VARCHAR(100) PRIMARY KEY,
+  v TEXT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );

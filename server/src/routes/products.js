@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { q, one, mapProduct, deriveStockStatus } from '../db.js';
+import { pool, q, one, mapProduct, deriveStockStatus } from '../db.js';
 import { requireAdmin, optionalAuth } from '../middleware/auth.js';
 import { upload, fileUrl } from '../upload.js';
 
@@ -61,6 +61,157 @@ r.get('/meta', async (_req, res, next) => {
     const brands = await q('SELECT brand, COUNT(*) AS count FROM products WHERE is_active = 1 GROUP BY brand ORDER BY brand');
     const types = await q('SELECT type, COUNT(*) AS count FROM products WHERE is_active = 1 GROUP BY type ORDER BY type');
     res.json({ brands, types });
+  } catch (e) { next(e); }
+});
+
+/* ---------------- Bulk export / import (admin) ---------------- */
+
+const TYPES = ['classic', 'sport', 'statement', 'dress', 'smart'];
+const GENDERS = { men: 'men', man: 'men', male: 'men', women: 'women', woman: 'women', female: 'women', unisex: 'unisex', everyone: 'unisex', all: 'unisex' };
+const yesNo = (b) => (b ? 'yes' : 'no');
+
+/** "Case size: 40 mm | Strap: Leather" <-> { "Case size": "40 mm", Strap: "Leather" } */
+const specsToText = (o) => Object.entries(o || {}).map(([k, v]) => `${k}: ${v}`).join(' | ');
+function specsFromText(s) {
+  const t = String(s).trim();
+  if (t.startsWith('{')) { try { return JSON.parse(t); } catch { return null; } }
+  const out = {};
+  for (const part of t.split('|')) {
+    const i = part.indexOf(':');
+    if (i < 1) { if (part.trim()) return null; continue; }
+    out[part.slice(0, i).trim()] = part.slice(i + 1).trim();
+  }
+  return out;
+}
+
+/** GET /api/products/export — every product (hidden ones too) as flat rows for CSV. */
+r.get('/export', requireAdmin, async (_req, res, next) => {
+  try {
+    const rows = (await q('SELECT * FROM products ORDER BY brand, name')).map(mapProduct);
+    res.json({
+      rows: rows.map((p) => ({
+        slug: p.slug, name: p.name, brand: p.brand, type: p.type, gender: p.gender,
+        price: p.price, mrp: p.mrp ?? '', stock: p.stock, status: p.stockStatus === 'preorder' ? 'preorder' : 'auto',
+        description: p.description || '', specs: specsToText(p.specs), tags: (p.tags || []).join(', '),
+        image: p.image || '', try_on_image: p.tryOnImage || '', gallery: (p.images || []).filter((s) => s !== p.image).join(' | '),
+        featured: yesNo(p.isFeatured), new: yesNo(p.isNew), vault: yesNo(p.isVault), visible: yesNo(p.isActive),
+      })),
+    });
+  } catch (e) { next(e); }
+});
+
+/**
+ * Turns one CSV row into the body shape productFromBody() understands.
+ * Blank cells become undefined, which means "keep the current value" for an existing product.
+ */
+function rowToBody(row) {
+  const v = (k) => { const x = row[k]; return x === undefined || x === null || String(x).trim() === '' ? undefined : String(x).trim(); };
+  const errors = [];
+  const bool = (k) => {
+    const x = v(k);
+    if (x === undefined) return undefined;
+    const t = x.toLowerCase();
+    if (['yes', 'y', 'true', '1'].includes(t)) return true;
+    if (['no', 'n', 'false', '0'].includes(t)) return false;
+    errors.push(`"${k}" must be yes or no`);
+    return undefined;
+  };
+  const money = (k) => {
+    const x = v(k);
+    if (x === undefined) return undefined;
+    const n = Number(x.replace(/[₹,\s]/g, ''));
+    if (!Number.isFinite(n) || n < 0) { errors.push(`"${k}" must be a number`); return undefined; }
+    return n;
+  };
+  const body = { name: v('name'), brand: v('brand'), slug: v('slug'), description: v('description') };
+  body.price = money('price');
+  body.mrp = money('mrp');
+  const stock = v('stock');
+  if (stock !== undefined) {
+    if (!/^\d+$/.test(stock)) errors.push('"stock" must be a whole number'); else body.stock = Number(stock);
+  }
+  const type = v('type');
+  if (type !== undefined) { if (TYPES.includes(type.toLowerCase())) body.type = type.toLowerCase(); else errors.push(`"type" must be one of ${TYPES.join(', ')}`); }
+  const gender = v('gender');
+  if (gender !== undefined) { if (GENDERS[gender.toLowerCase()]) body.gender = GENDERS[gender.toLowerCase()]; else errors.push('"gender" must be men, women or unisex'); }
+  const status = v('status');
+  if (status !== undefined) {
+    const t = status.toLowerCase().replace(/[\s_-]/g, '');
+    if (t === 'preorder') body.stockStatus = 'preorder'; else if (['auto', 'instock', ''].includes(t)) body.stockStatus = 'auto'; else errors.push('"status" must be auto or preorder');
+  }
+  const specs = v('specs');
+  if (specs !== undefined) { const o = specsFromText(specs); if (o) body.specs = JSON.stringify(o); else errors.push('"specs" should look like "Case size: 40 mm | Strap: Leather"'); }
+  const tags = v('tags');
+  if (tags !== undefined) body.tags = JSON.stringify(tags.split(/[,|]/).map((t) => t.trim().toLowerCase()).filter(Boolean));
+  if (v('image') !== undefined) body.imageUrl = v('image');
+  if (v('try_on_image') !== undefined) body.tryOnImageUrl = v('try_on_image');
+  const gallery = v('gallery');
+  if (gallery !== undefined) body.images = JSON.stringify(gallery.split('|').map((s) => s.trim()).filter(Boolean));
+  body.isFeatured = bool('featured');
+  body.isNew = bool('new');
+  body.isVault = bool('vault');
+  body.isActive = bool('visible');
+  if (body.price !== undefined && body.price <= 0) errors.push('"price" must be more than 0');
+  if (body.mrp !== undefined && body.price !== undefined && body.mrp > 0 && body.mrp < body.price) errors.push('"mrp" should not be lower than the price');
+  return { body, errors };
+}
+
+/**
+ * POST /api/products/import  { rows: [{name, brand, price, ...}], dryRun: true|false }
+ * Matches existing products by slug (given, or made from brand + name): those are updated, others created.
+ * With dryRun it only reports what would happen. Rows with errors are always skipped.
+ */
+r.post('/import', requireAdmin, async (req, res, next) => {
+  try {
+    const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
+    if (!rows.length) return res.status(400).json({ error: 'The file has no product rows.' });
+    if (rows.length > 2000) return res.status(400).json({ error: 'Import up to 2,000 products at a time. Split the file and try again.' });
+    const dryRun = req.body.dryRun !== false;
+
+    const existing = await q('SELECT * FROM products');
+    const bySlug = new Map(existing.map((p) => [p.slug, p]));
+    const seen = new Set();
+    const results = [];
+
+    for (const [i, row] of rows.entries()) {
+      const { body, errors } = rowToBody(row || {});
+      const slug = body.slug ? slugify(body.slug) : (body.brand && body.name ? slugify(`${body.brand}-${body.name}`) : '');
+      const current = slug ? bySlug.get(slug) : null;
+      if (!current) {
+        if (!body.name) errors.push('"name" is required');
+        if (!body.brand) errors.push('"brand" is required');
+        if (body.price === undefined && !errors.some((e) => e.startsWith('"price"'))) errors.push('"price" is required');
+      }
+      if (slug && seen.has(slug)) errors.push(`duplicate of an earlier row (${slug})`);
+      if (slug) seen.add(slug);
+      results.push({ row: i + 2, slug, name: body.name || current?.name || '', brand: body.brand || current?.brand || '', action: errors.length ? 'error' : current ? 'update' : 'create', errors, body, current });
+    }
+
+    const summary = {
+      create: results.filter((x) => x.action === 'create').length,
+      update: results.filter((x) => x.action === 'update').length,
+      error: results.filter((x) => x.action === 'error').length,
+    };
+    const report = results.map(({ row, slug, name, brand, action, errors }) => ({ row, slug, name, brand, action, errors }));
+    if (dryRun) return res.json({ dryRun: true, summary, results: report });
+
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      for (const x of results) {
+        if (x.action === 'error') continue;
+        const p = productFromBody({ ...x.body, slug: x.slug }, null, x.current || {});
+        if (x.current) await conn.query('UPDATE products SET ? WHERE id = ?', [p, x.current.id]);
+        else await conn.query('INSERT INTO products SET ?', [p]);
+      }
+      await conn.commit();
+    } catch (e) {
+      await conn.rollback();
+      throw e;
+    } finally {
+      conn.release();
+    }
+    res.json({ dryRun: false, summary, results: report });
   } catch (e) { next(e); }
 });
 

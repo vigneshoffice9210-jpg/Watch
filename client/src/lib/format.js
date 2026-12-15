@@ -30,3 +30,6 @@ export const BUDGETS = [
 export const inBudget = (price, b) => (b.min == null || price >= b.min) && (b.max == null || price < b.max);
 
 export const formatDate = (d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+
+export const PAYMENT_LABELS = { cod: 'Cash on delivery', upi: 'UPI (manual)', razorpay: 'Online · Razorpay' };
+export const paymentLabel = (m) => PAYMENT_LABELS[m] || String(m || '').toUpperCase();

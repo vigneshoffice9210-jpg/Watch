@@ -78,9 +78,10 @@ export default function App() {
           <Route path="wear-today" element={<WearToday />} />
           <Route path="outfit-match" element={<OutfitMatch />} />
           <Route path="couples" element={<Couples />} />
-          <Route path="admin/*" element={<Admin />} />
           <Route path="*" element={<NotFound />} />
         </Route>
+        {/* The admin panel has its own layout (sidebar, no store header/footer) */}
+        <Route path="admin/*" element={<Admin />} />
       </Routes>
     </Suspense>
   );

@@ -75,10 +75,17 @@ export function StoreProvider({ children }) {
     return d.user;
   }, []);
   const logout = useCallback(() => {
+    // End the session on the server too, so a copied token stops working.
+    if (getToken()) api('/auth/logout', { method: 'POST' }).catch(() => {});
     setToken(null);
     setUser(null);
     toast('Signed out');
   }, [toast]);
+  useEffect(() => {
+    const expired = () => setUser(null);
+    window.addEventListener('auth:expired', expired);
+    return () => window.removeEventListener('auth:expired', expired);
+  }, []);
   const refreshUser = useCallback(async () => {
     if (!getToken()) return;
     const d = await api('/auth/me').catch(() => null);

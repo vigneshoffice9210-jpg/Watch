@@ -12,16 +12,25 @@ import orders from './routes/orders.js';
 import content from './routes/content.js';
 import payments, { razorpayWebhook } from './routes/payments.js';
 import { migrate } from './migrate.js';
+import { securityHeaders, permissionsPolicy, uploadHeaders } from './security.js';
 import { releaseUnpaidRazorpayOrders } from './orderOps.js';
+import { pruneAuthData } from './middleware/auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
+app.disable('x-powered-by');
+// Behind a reverse proxy (Nginx, Render, etc.) set TRUST_PROXY=1 so rate limits see the real visitor IP.
+if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+app.use(securityHeaders);
+app.use(permissionsPolicy);
 
 app.use(cors({ origin: (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(','), credentials: true }));
 // The webhook needs the exact raw body to check Razorpay's signature, so it is mounted before express.json().
 app.post('/api/razorpay/webhook', express.raw({ type: 'application/json', limit: '1mb' }), razorpayWebhook);
-app.use(express.json({ limit: '10mb' })); // large enough for bulk product imports
-app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d' }));
+// Small bodies everywhere; only the admin bulk import (which checks the admin token first) accepts up to 10 MB.
+const json = express.json({ limit: '100kb' });
+app.use((req, res, next) => (req.path === '/api/products/import' ? next() : json(req, res, next)));
+app.use('/uploads', uploadHeaders, express.static(UPLOAD_DIR, { maxAge: '7d' }));
 
 app.get('/api/health', async (_req, res) => {
   try {
@@ -57,6 +66,8 @@ app.use((err, _req, res, _next) => {
     console.error('Database error:', err.code);
     return res.status(503).json({ error: 'The store database is unavailable. Check your MySQL settings in server/.env.' });
   }
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'That request is too large.' });
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'The request body is not valid JSON.' });
   if (err.name === 'MulterError' || /image files/.test(err.message)) return res.status(400).json({ error: err.message });
   console.error(err);
   res.status(500).json({ error: 'Something went wrong. Please try again.' });
@@ -69,7 +80,10 @@ try {
 }
 
 // Every 5 minutes, release stock held by online orders that were never paid.
-const sweep = () => releaseUnpaidRazorpayOrders().catch((e) => console.error('Unpaid-order cleanup failed:', e.code || e.message));
+const sweep = () => {
+  releaseUnpaidRazorpayOrders().catch((e) => console.error('Unpaid-order cleanup failed:', e.code || e.message));
+  pruneAuthData().catch((e) => console.error('Session cleanup failed:', e.code || e.message));
+};
 setInterval(sweep, 5 * 60 * 1000).unref();
 setTimeout(sweep, 10 * 1000).unref();
 

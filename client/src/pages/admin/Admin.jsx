@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Package, ShoppingCart, Users, Handshake, Image, FileText, CreditCard, Menu, X, ExternalLink, LogOut,
-  IndianRupee, PackageCheck, Clock, AlertTriangle, Plus, ArrowRight, Store, Zap, TrendingUp,
+  IndianRupee, PackageCheck, Clock, AlertTriangle, Plus, ArrowRight, Store, Zap, TrendingUp, ShieldCheck,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { useApi, useTitle } from '../../lib/hooks';
@@ -12,6 +12,7 @@ import { Logo, Toasts } from '../../components/Layout';
 import AdminProducts from './AdminProducts';
 import AdminOrders from './AdminOrders';
 import AdminPayments from './AdminPayments';
+import AdminSecurity from './AdminSecurity';
 import { AdminCustomers, AdminPartners, AdminCommunity, AdminContent } from './AdminMisc';
 import { Card, PageTitle, StatCard, StatusBadge } from './kit';
 
@@ -28,6 +29,7 @@ const NAV = [
     { to: '/admin/community', label: 'Style Board', icon: Image },
     { to: '/admin/content', label: 'Drops & Policies', icon: FileText },
   ] },
+  { group: 'System', items: [{ to: '/admin/security', label: 'Security log', icon: ShieldCheck }] },
 ];
 
 function Sidebar({ open, onClose, stats, user, onLogout }) {
@@ -121,6 +123,7 @@ export default function Admin() {
             <Route path="partners" element={<AdminPartners />} />
             <Route path="community" element={<AdminCommunity />} />
             <Route path="content" element={<AdminContent />} />
+            <Route path="security" element={<AdminSecurity />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
         </main>

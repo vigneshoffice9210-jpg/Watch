@@ -24,6 +24,8 @@ export function LikeButton({ post }) {
   );
 }
 
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
 function ShareForm({ onClose, onDone }) {
   const { user } = useStore();
   const { products } = useProducts({});
@@ -31,6 +33,18 @@ function ShareForm({ onClose, onDone }) {
   const [file, setFile] = useState(null);
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
+  // Same rules as the server, so a wrong file gets a clear message straight away.
+  const pickFile = (input) => {
+    const picked = input.files[0];
+    if (picked && (!PHOTO_TYPES.includes(picked.type) || picked.size > 8 * 1024 * 1024)) {
+      setErr(new Error(picked.size > 8 * 1024 * 1024 ? 'That photo is larger than 8 MB.' : 'Please choose a JPG, PNG, WebP or GIF photo.'));
+      input.value = '';
+      setFile(null);
+      return;
+    }
+    setErr(null);
+    setFile(picked || null);
+  };
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true); setErr(null);
@@ -45,7 +59,7 @@ function ShareForm({ onClose, onDone }) {
         <button type="button" onClick={onClose} className="absolute right-3 top-3 h-9 w-9 hover:text-primary" aria-label="Close"><X className="mx-auto h-5 w-5" /></button>
         <p className="eyebrow">Share your style</p>
         <h2 className="font-serif text-3xl">Post to the Style Board</h2>
-        <Field label="Photo"><input type="file" accept="image/*" className="field" onChange={(e) => setFile(e.target.files[0])} required /></Field>
+        <Field label="Photo"><input type="file" accept={PHOTO_TYPES.join(',')} className="field" onChange={(e) => pickFile(e.target)} required /><span className="mt-1 block text-xs text-muted-foreground">JPG, PNG, WebP or GIF, up to 8 MB.</span></Field>
         {file && <img src={URL.createObjectURL(file)} alt="" className="max-h-48 w-full object-cover" />}
         {!user && <Field label="Your name"><input className="field" value={f.authorName} onChange={(e) => setF({ ...f, authorName: e.target.value })} required /></Field>}
         <Field label="Caption"><textarea className="field min-h-20" maxLength={500} value={f.caption} onChange={(e) => setF({ ...f, caption: e.target.value })} required /></Field>

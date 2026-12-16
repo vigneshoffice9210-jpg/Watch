@@ -32,6 +32,11 @@ export async function api(path, { method = 'GET', body, params } = {}) {
     throw new Error('Unable to reach the store. Is the API server running?');
   }
   const data = await res.json().catch(() => ({}));
+  // The session ended on the server (signed out elsewhere, expired, password changed): forget the token.
+  if (res.status === 401 && token) {
+    setToken(null);
+    window.dispatchEvent(new Event('auth:expired'));
+  }
   if (!res.ok) {
     const err = new Error(data.error || `Request failed (${res.status})`);
     err.status = res.status;

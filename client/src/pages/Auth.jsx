@@ -46,7 +46,7 @@ export default function Auth() {
             </>
           )}
           <Field label="Email"><input type="email" className="field" value={f.email} onChange={set('email')} required autoComplete="email" /></Field>
-          <Field label="Password"><input type="password" className="field" value={f.password} onChange={set('password')} required minLength={6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></Field>
+          <Field label="Password"><input type="password" className="field" value={f.password} onChange={set('password')} required minLength={mode === "login" ? undefined : 8} maxLength={72} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />{mode !== 'login' && <span className="mt-1 block text-xs text-muted-foreground">At least 8 characters. Avoid common passwords.</span>}</Field>
           <ErrorNote error={err} />
           <Button className="w-full" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</Button>
         </form>

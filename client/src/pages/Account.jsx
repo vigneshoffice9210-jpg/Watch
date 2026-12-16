@@ -50,7 +50,43 @@ export default function Account() {
             <Button type="button" variant="ghost" onClick={logout}>Sign out</Button>
           </div>
         </form>
+        <SecurityCard />
       </div>
     </>
+  );
+}
+
+/** Change password and sign out of every device. */
+function SecurityCard() {
+  const { logout, toast } = useStore();
+  const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
+  const [err, setErr] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const change = async (e) => {
+    e.preventDefault();
+    setBusy(true); setErr(null);
+    try {
+      const d = await api('/auth/password', { method: 'PUT', body: pw });
+      setPw({ currentPassword: '', newPassword: '' });
+      toast(d.otherSessionsEnded ? `Password changed. Signed out of ${d.otherSessionsEnded} other device(s).` : 'Password changed');
+    } catch (e2) { setErr(e2); } finally { setBusy(false); }
+  };
+  const signOutEverywhere = async () => {
+    try { await api('/auth/logout-all', { method: 'POST' }); } catch { /* signed out below either way */ }
+    logout();
+  };
+
+  return (
+    <form onSubmit={change} className="space-y-4 border border-border p-6 lg:col-start-2">
+      <p className="eyebrow">Security</p>
+      <Field label="Current password"><input type="password" className="field" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} required autoComplete="current-password" /></Field>
+      <Field label="New password"><input type="password" className="field" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} required minLength={8} maxLength={72} autoComplete="new-password" /><span className="mt-1 block text-xs text-muted-foreground">At least 8 characters. Changing it signs you out on your other devices.</span></Field>
+      <ErrorNote error={err} />
+      <div className="flex flex-wrap gap-3">
+        <Button disabled={busy}>{busy ? 'Saving…' : 'Change password'}</Button>
+        <Button type="button" variant="ghost" onClick={signOutEverywhere}>Sign out of all devices</Button>
+      </div>
+    </form>
   );
 }

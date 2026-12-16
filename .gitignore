@@ -3,3 +3,5 @@ client/dist/
 server/.env
 server/uploads/*
 !server/uploads/.gitkeep
+e2e-report/
+test-results/

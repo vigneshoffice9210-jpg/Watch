@@ -1,7 +1,8 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { pool, q, one, mapProduct, deriveStockStatus } from '../db.js';
 import { requireAdmin, optionalAuth } from '../middleware/auth.js';
-import { upload, fileUrl } from '../upload.js';
+import { adminUpload, fileUrl } from '../upload.js';
+import { formLimiter, submitLimiter, verifyUploads } from '../security.js';
 
 const r = Router();
 
@@ -161,7 +162,7 @@ function rowToBody(row) {
  * Matches existing products by slug (given, or made from brand + name): those are updated, others created.
  * With dryRun it only reports what would happen. Rows with errors are always skipped.
  */
-r.post('/import', requireAdmin, async (req, res, next) => {
+r.post('/import', requireAdmin, express.json({ limit: '10mb' }), async (req, res, next) => {
   try {
     const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
     if (!rows.length) return res.status(400).json({ error: 'The file has no product rows.' });
@@ -229,7 +230,7 @@ r.get('/:slug', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-r.post('/:id/reviews', optionalAuth, async (req, res, next) => {
+r.post('/:id/reviews', submitLimiter, optionalAuth, async (req, res, next) => {
   try {
     const { rating, comment, authorName } = req.body || {};
     const n = Number(rating);
@@ -243,11 +244,12 @@ r.post('/:id/reviews', optionalAuth, async (req, res, next) => {
 
 /* ---------------- Admin ---------------- */
 
-const imageFields = upload.fields([
+const imageUpload = adminUpload.fields([
   { name: 'image', maxCount: 1 },
   { name: 'tryOnImage', maxCount: 1 },
   { name: 'gallery', maxCount: 8 },
 ]);
+const imageFields = [imageUpload, verifyUploads];
 
 function slugify(s) {
   return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 180);

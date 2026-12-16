@@ -69,11 +69,11 @@ function ProductForm({ initial, onClose, onSaved }) {
           <p className="text-[11px] leading-relaxed text-muted-foreground">Tags power Find My Watch, Gift Finder and Outfit Match. Use occasions (formal, casual, party, outdoor, wedding, gift) and colours (black, white, blue, green, brown, beige, grey, pink, red).</p>
         </div>
         <Field label="Product image (upload or URL)">
-          <input type="file" accept="image/*" className="field" onChange={(e) => setFiles({ ...files, image: e.target.files[0] })} />
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" className="field" onChange={(e) => setFiles({ ...files, image: e.target.files[0] })} />
           <input className="field mt-2" value={f.imageUrl} onChange={set('imageUrl')} placeholder="/watches/…svg or https://…" />
         </Field>
         <Field label="Try-on image (transparent PNG/SVG)">
-          <input type="file" accept="image/*" className="field" onChange={(e) => setFiles({ ...files, tryOnImage: e.target.files[0] })} />
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" className="field" onChange={(e) => setFiles({ ...files, tryOnImage: e.target.files[0] })} />
           <input className="field mt-2" value={f.tryOnImageUrl} onChange={set('tryOnImageUrl')} placeholder="Leave empty to disable try-on" />
         </Field>
         <div className="flex flex-wrap gap-5 text-sm sm:col-span-2">

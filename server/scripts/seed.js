@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 // Seeds sample products, content and an admin account. Safe to re-run (upserts by slug/email).
 import 'dotenv/config';
 import bcrypt from 'bcryptjs';
@@ -79,7 +80,12 @@ const care = [
 
 async function main() {
   const adminEmail = (process.env.ADMIN_EMAIL || 'admin@everentia.local').toLowerCase();
-  const adminPass = process.env.ADMIN_PASSWORD || 'Admin@123';
+  let adminPass = process.env.ADMIN_PASSWORD;
+  if (!adminPass || adminPass.length < 12 || adminPass === 'Admin@123') {
+    // Never seed a guessable admin password: make a random one and show it once.
+    adminPass = crypto.randomBytes(12).toString('base64url');
+    console.log('ADMIN_PASSWORD was missing or weak. New admin password (save it now):', adminPass);
+  }
   const hash = await bcrypt.hash(adminPass, 10);
   await q(`INSERT INTO users (name, email, password_hash, role) VALUES ('Store Admin', ?, ?, 'admin')
     ON DUPLICATE KEY UPDATE role = 'admin'`, [adminEmail, hash]);

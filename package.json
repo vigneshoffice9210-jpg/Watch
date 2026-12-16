@@ -1,12 +1,19 @@
 {
   "name": "everentia",
   "private": true,
+  "type": "module",
   "scripts": {
     "install:all": "npm --prefix server install && npm --prefix client install",
     "db:setup": "npm --prefix server run db:setup",
     "dev:server": "npm --prefix server run dev",
     "dev:client": "npm --prefix client run dev",
     "build": "npm --prefix client run build",
-    "start": "npm --prefix server start"
+    "start": "npm --prefix server start",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:report": "playwright show-report e2e-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
   }
 }

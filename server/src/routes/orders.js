@@ -5,6 +5,10 @@ import { optionalAuth, requireAuth, requireAdmin } from '../middleware/auth.js';
 import { getSettings, publicPaymentSettings } from '../settings.js';
 import { createOrder as createRzpOrder, credsFrom, refundPayment, verifyPaymentSignature } from '../razorpay.js';
 import { markRazorpayPaid, restock } from '../orderOps.js';
+import { formLimiter } from '../security.js';
+
+const ORDER_STATUSES = ['placed', 'confirmed', 'shipped', 'delivered', 'cancelled'];
+const PAYMENT_STATUSES = ['pending', 'paid', 'refunded'];
 
 const r = Router();
 
@@ -78,7 +82,7 @@ async function quote(items, giftWrap) {
 }
 
 /** POST /api/orders — place an order (guest or signed-in). */
-r.post('/', optionalAuth, async (req, res, next) => {
+r.post('/', formLimiter, optionalAuth, async (req, res, next) => {
   const b = req.body || {};
   const required = ['customerName', 'email', 'phone', 'line1', 'city', 'state', 'pincode'];
   const missing = required.filter((k) => !String(b[k] || '').trim());
@@ -160,7 +164,7 @@ r.post('/', optionalAuth, async (req, res, next) => {
 });
 
 /** POST /api/orders/:orderNumber/razorpay/verify — called by checkout after Razorpay reports success. */
-r.post('/:orderNumber/razorpay/verify', async (req, res, next) => {
+r.post('/:orderNumber/razorpay/verify', formLimiter, async (req, res, next) => {
   try {
     const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = req.body || {};
     const o = await one("SELECT * FROM orders WHERE order_number = ? AND payment_method = 'razorpay'", [String(req.params.orderNumber).toUpperCase()]);
@@ -178,13 +182,14 @@ r.post('/:orderNumber/razorpay/verify', async (req, res, next) => {
 /** GET /api/orders/mine */
 r.get('/mine', requireAuth, async (req, res, next) => {
   try {
-    const orders = await q('SELECT * FROM orders WHERE user_id = ? OR (user_id IS NULL AND email = ?) ORDER BY created_at DESC', [req.user.id, req.user.email]);
+    // Only orders placed while signed in. Matching by email would expose guests' orders to anyone who registers with that address.
+    const orders = await q('SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC', [req.user.id]);
     res.json({ orders: await withItems(orders) });
   } catch (e) { next(e); }
 });
 
 /** GET /api/orders/track?orderNumber=...&phone=... — guest lookup */
-r.get('/track', async (req, res, next) => {
+r.get('/track', formLimiter, async (req, res, next) => {
   try {
     const { orderNumber, phone } = req.query;
     const digits = String(phone || '').replace(/\D/g, '').slice(-10);
@@ -244,6 +249,8 @@ r.patch('/:id', requireAdmin, async (req, res, next) => {
     const o = await one('SELECT * FROM orders WHERE id = ?', [req.params.id]);
     if (!o) return res.status(404).json({ error: 'Order not found.' });
     const { status, paymentStatus } = req.body || {};
+    if (status != null && !ORDER_STATUSES.includes(status)) return res.status(400).json({ error: `Status must be one of: ${ORDER_STATUSES.join(', ')}.` });
+    if (paymentStatus != null && !PAYMENT_STATUSES.includes(paymentStatus)) return res.status(400).json({ error: `Payment status must be one of: ${PAYMENT_STATUSES.join(', ')}.` });
     if (status === 'cancelled' && o.status !== 'cancelled') await restock(o.id);
     await q('UPDATE orders SET status = COALESCE(?, status), payment_status = COALESCE(?, payment_status) WHERE id = ?', [status || null, paymentStatus || null, o.id]);
     const [order] = await withItems(await q('SELECT * FROM orders WHERE id = ?', [o.id]));

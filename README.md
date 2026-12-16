@@ -24,7 +24,7 @@ npm run dev:server   # API on http://localhost:5000
 npm run dev:client   # Site on http://localhost:5173
 ```
 
-Admin login (from `server/.env`): **admin@everentia.local / Admin@123**. Change it before going live. The admin panel is at `/admin`.
+Admin login: the `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `server/.env` (if the password is empty, `npm run db:seed` creates a random one and prints it). `JWT_SECRET` must be a long random string or the API will not start. The admin panel is at `/admin`.
 
 ## Production
 ```bash

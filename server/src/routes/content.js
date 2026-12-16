@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { q, one, mapProduct } from '../db.js';
 import { optionalAuth, requireAuth, requireAdmin } from '../middleware/auth.js';
-import { upload, fileUrl } from '../upload.js';
+import { upload, adminUpload, fileUrl } from '../upload.js';
+import { formLimiter, submitLimiter, verifyUploads } from '../security.js';
 import { getSettings, publicPaymentSettings } from '../settings.js';
 
 const r = Router();
@@ -39,7 +40,7 @@ r.get('/drops', async (_req, res, next) => {
     });
   } catch (e) { next(e); }
 });
-r.post('/drops/:id/notify', async (req, res, next) => {
+r.post('/drops/:id/notify', submitLimiter, async (req, res, next) => {
   try {
     const contact = String(req.body?.contact || '').trim();
     if (contact.length < 5) return res.status(400).json({ error: 'Enter an email or WhatsApp number.' });
@@ -66,7 +67,7 @@ r.get('/community/:id', async (req, res, next) => {
     res.json({ post, product });
   } catch (e) { next(e); }
 });
-r.post('/community', optionalAuth, upload.single('image'), async (req, res, next) => {
+r.post('/community', submitLimiter, optionalAuth, upload.single('image'), verifyUploads, async (req, res, next) => {
   try {
     const caption = String(req.body?.caption || '').trim();
     const author = req.user?.name || String(req.body?.authorName || '').trim();
@@ -77,7 +78,7 @@ r.post('/community', optionalAuth, upload.single('image'), async (req, res, next
     res.status(201).json({ id: result.insertId });
   } catch (e) { next(e); }
 });
-r.post('/community/:id/like', async (req, res, next) => {
+r.post('/community/:id/like', formLimiter, async (req, res, next) => {
   try {
     await q('UPDATE community_posts SET likes = likes + 1 WHERE id = ?', [req.params.id]);
     const p = await one('SELECT likes FROM community_posts WHERE id = ?', [req.params.id]);
@@ -111,7 +112,7 @@ r.post('/capsules', requireAuth, async (req, res, next) => {
 });
 
 /* Partners */
-r.post('/partners', async (req, res, next) => {
+r.post('/partners', submitLimiter, async (req, res, next) => {
   try {
     const { name, business, email, phone, city, partnerType, message } = req.body || {};
     if (![name, business, email, phone].every((v) => String(v || '').trim())) return res.status(400).json({ error: 'Please fill in your name, business, email and phone.' });
@@ -165,11 +166,26 @@ r.get('/admin/customers', requireAdmin, async (_req, res, next) => {
   } catch (e) { next(e); }
 });
 
+/* Security activity: sign-ins, failed sign-ins, password changes and admin changes. */
+r.get('/admin/audit', requireAdmin, async (req, res, next) => {
+  try {
+    const params = [];
+    let where = '';
+    if (req.query.event) { where = 'WHERE a.event LIKE ?'; params.push(`${String(req.query.event).replace(/[%_]/g, '')}%`); }
+    const limit = Math.min(Math.max(Number(req.query.limit) || 200, 1), 1000);
+    const rows = await q(`SELECT a.id, a.created_at AS createdAt, a.event, a.detail, a.ip, u.name AS userName, u.email AS userEmail
+      FROM audit_log a LEFT JOIN users u ON u.id = a.user_id ${where} ORDER BY a.id DESC LIMIT ${limit}`, params);
+    res.json({ events: rows });
+  } catch (e) { next(e); }
+});
+
 r.get('/admin/partners', requireAdmin, async (_req, res, next) => {
   try { res.json({ partners: await q('SELECT * FROM partners ORDER BY created_at DESC') }); } catch (e) { next(e); }
 });
 r.patch('/admin/partners/:id', requireAdmin, async (req, res, next) => {
   try {
+    const statuses = ['new', 'contacted', 'approved', 'rejected'];
+    if (!statuses.includes(req.body?.status)) return res.status(400).json({ error: `Status must be one of: ${statuses.join(', ')}.` });
     await q('UPDATE partners SET status = ? WHERE id = ?', [req.body.status, req.params.id]);
     res.json({ ok: true });
   } catch (e) { next(e); }
@@ -208,7 +224,7 @@ r.put('/admin/policies/:slug', requireAdmin, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-r.post('/admin/upload', requireAdmin, upload.single('file'), (req, res) => {
+r.post('/admin/upload', requireAdmin, adminUpload.single('file'), verifyUploads, (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'No file uploaded.' });
   res.status(201).json({ url: fileUrl(req.file) });
 });
